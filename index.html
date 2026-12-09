@@ -290,16 +290,24 @@
 
   // Redirect-URI support: pick up a token from the URL fragment only, then scrub the URL.
   // The query string (?id_token=) is deliberately ignored: it is sent to the server and can be logged.
-  const params = new URLSearchParams(location.hash.slice(1));
-  const fromUrl = params.get('id_token') || params.get('access_token') || params.get('token');
-  const urlError = params.get('error');
-  if (fromUrl) {
-    input.value = fromUrl;
-    history.replaceState(null, '', location.pathname);
-  } else if (urlError) {
-    decodedPane.innerHTML = '<p class="error">' + esc(urlError) + ': ' + esc(params.get('error_description') || '') + '</p>';
-    history.replaceState(null, '', location.pathname);
+  // Also runs on hashchange, so editing the #... part of an already-open page works without a reload.
+  function readFromUrl() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const fromUrl = params.get('id_token') || params.get('access_token') || params.get('token');
+    const urlError = params.get('error');
+    if (fromUrl) {
+      input.value = fromUrl;
+      history.replaceState(null, '', location.pathname);
+      update();
+    } else if (urlError) {
+      history.replaceState(null, '', location.pathname);
+      input.value = '';
+      update();
+      decodedPane.innerHTML = '<p class="error">' + esc(urlError) + ': ' + esc(params.get('error_description') || '') + '</p>';
+    }
   }
+  window.addEventListener('hashchange', readFromUrl);
+  readFromUrl();
   if (input.value) update();
 })();
 </script>
