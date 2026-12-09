@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JWT Decoder (local)</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de; --panel: #f6f8fa;
+    --hdr: #cf222e; --pay: #8250df; --sig: #0969da;
+    --key: #0550ae; --str: #0a3069; --num: #953800; --bool: #cf222e; --null: #6e7781;
+    --warn-bg: #fff8c5; --warn-border: #d4a72c; --bad: #cf222e; --good: #1a7f37;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --border: #30363d; --panel: #161b22;
+      --hdr: #ff7b72; --pay: #d2a8ff; --sig: #79c0ff;
+      --key: #79c0ff; --str: #a5d6ff; --num: #ffa657; --bool: #ff7b72; --null: #8b949e;
+      --warn-bg: #2b2111; --warn-border: #9e6a03; --bad: #ff7b72; --good: #3fb950;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  label { font-weight: 600; display: block; margin-bottom: 6px; }
+  .editor { position: relative; }
+  #input, #colored {
+    width: 100%; min-height: 150px; margin: 0; padding: 12px;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap; word-break: break-all; border-radius: 6px;
+  }
+  #input { border: 1px solid var(--border); background: transparent; color: transparent; caret-color: var(--fg); resize: vertical; position: relative; z-index: 1; }
+  #input:focus { outline: 2px solid var(--sig); outline-offset: -1px; }
+  #colored { position: absolute; inset: 0; border: 1px solid transparent; overflow: hidden; pointer-events: none; background: var(--panel); }
+  .c-h { color: var(--hdr); } .c-p { color: var(--pay); } .c-s { color: var(--sig); } .c-d { color: var(--fg); }
+  .bar { display: flex; gap: 8px; align-items: center; margin: 10px 0 18px; flex-wrap: wrap; }
+  button { font: inherit; padding: 5px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--fg); cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  .note { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px; color: var(--muted); }
+  .tab.active { color: var(--fg); border-bottom-color: var(--sig); font-weight: 600; }
+  .pane { display: none; padding-top: 14px; }
+  .pane.active { display: block; }
+  .banner { padding: 8px 12px; border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
+  .error { color: var(--bad); font-weight: 600; }
+  .empty { color: var(--muted); }
+  pre.json {
+    margin: 0; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word;
+  }
+  .sec { font-weight: 600; margin: 0 0 4px; font-size: 13px; }
+  .sec.h { color: var(--hdr); } .sec.p { color: var(--pay); } .sec.s { color: var(--sig); }
+  .gap { height: 14px; }
+  .j-k { color: var(--key); } .j-s { color: var(--str); } .j-n { color: var(--num); } .j-b { color: var(--bool); } .j-null { color: var(--null); }
+  .j-c { color: var(--muted); font-style: italic; }
+  .j-c.bad { color: var(--bad); } .j-c.good { color: var(--good); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  th { background: var(--panel); }
+  td.claim { font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
+  td.val { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
+  td.desc { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>JWT Decoder</h1>
+  <p class="sub">Decodes ID tokens and OAuth access tokens. Everything runs in this page and nothing is sent anywhere.</p>
+
+  <label for="input">Enter token below (it will not be sent anywhere):</label>
+  <div class="editor">
+    <pre id="colored" aria-hidden="true"></pre>
+    <textarea id="input" spellcheck="false" autocomplete="off" placeholder="eyJhbGciOi..."></textarea>
+  </div>
+  <div class="bar">
+    <button id="clear">Clear</button>
+    <button id="copy">Copy decoded JSON</button>
+    <span class="note">Tip: use this page as a redirect URI. It reads <code>#id_token=</code>, <code>#access_token=</code>, or <code>?id_token=</code>.</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="decoded">Decoded Token</button>
+    <button class="tab" data-tab="claims">Claims</button>
+  </div>
+  <div id="decoded" class="pane active"><p class="empty">Paste a token above.</p></div>
+  <div id="claims" class="pane"><p class="empty">Paste a token above.</p></div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const input = $('input'), colored = $('colored'), decodedPane = $('decoded'), claimsPane = $('claims');
+  let lastDecoded = null;
+
+  const TIME_CLAIMS = ['exp', 'nbf', 'iat', 'auth_time', 'updated_at', 'xms_tcdt', 'pwd_exp', 'rh_exp'];
+
+  const CLAIM_DOCS = {
+    // Header
+    alg: 'Algorithm used to sign the token.',
+    typ: 'Token type, usually JWT.',
+    kid: 'Key ID: which of the issuer\'s published keys signed this token.',
+    x5t: 'Thumbprint of the certificate used to sign the token.',
+    // Registered / OIDC
+    iss: 'Issuer: the authority that created and signed the token.',
+    sub: 'Subject: the principal the token is about. Unique per issuer (per app in Entra ID).',
+    aud: 'Audience: who the token is intended for (client ID or API identifier).',
+    exp: 'Expiration time. The token must not be accepted after this.',
+    nbf: 'Not before. The token must not be accepted before this.',
+    iat: 'Issued at: when the token was created.',
+    jti: 'JWT ID: a unique identifier for this token.',
+    auth_time: 'When the user last actually authenticated.',
+    nonce: 'Value from the original sign-in request, used to prevent replay attacks.',
+    acr: 'Authentication context class reference.',
+    amr: 'Authentication methods used (e.g. pwd, mfa, otp).',
+    azp: 'Authorized party: the client the token was issued to.',
+    at_hash: 'Hash of the access token issued alongside this ID token.',
+    c_hash: 'Hash of the authorization code issued alongside this ID token.',
+    sid: 'Session ID for the user\'s sign-in session.',
+    name: 'Display name of the user.',
+    given_name: 'First name.',
+    family_name: 'Last name.',
+    email: 'Email address.',
+    email_verified: 'Whether the email address has been verified.',
+    preferred_username: 'Primary username (often a UPN or email). Not guaranteed stable or unique.',
+    locale: 'User\'s locale.',
+    picture: 'URL of the user\'s profile picture.',
+    scope: 'Space-separated scopes granted.',
+    client_id: 'Client that requested the token.',
+    // Microsoft Entra ID
+    ver: 'Token version (1.0 or 2.0).',
+    tid: 'Tenant ID: the directory the user signed in to.',
+    oid: 'Object ID: the user\'s immutable identifier across apps in the tenant.',
+    upn: 'User principal name.',
+    unique_name: 'Human-readable identifier for the user (v1 tokens).',
+    scp: 'Delegated scopes (permissions) granted to the app.',
+    roles: 'App roles or application permissions granted.',
+    groups: 'Group object IDs the user belongs to.',
+    wids: 'Directory role template IDs assigned to the user.',
+    appid: 'Client ID of the app that requested the token (v1).',
+    appidacr: 'How the client authenticated (0 public, 1 secret, 2 certificate). v1.',
+    azpacr: 'How the client authenticated (0 public, 1 secret, 2 certificate). v2.',
+    idp: 'Identity provider that authenticated the user.',
+    ipaddr: 'IP address the user authenticated from.',
+    uti: 'Internal token identifier.',
+    rh: 'Internal claim used to revalidate tokens.',
+    aio: 'Internal claim used for token reuse.',
+    hasgroups: 'Present when the user is in too many groups to list in the token.',
+    login_hint: 'Opaque, reliable login hint for this user.',
+    xms_tcdt: 'Tenant creation time.',
+    tenant_region_scope: 'Region of the tenant.',
+    idtyp: 'Token type: app for app-only tokens, user for delegated.',
+    deviceid: 'ID of the device the user signed in from.',
+    onprem_sid: 'On-premises security identifier.'
+  };
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function b64urlDecode(part) {
+    let b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    b64 += '='.repeat((4 - b64.length % 4) % 4);
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  function cleanToken(raw) {
+    let t = raw.trim().replace(/^bearer\s+/i, '').replace(/^["']|["']$/g, '');
+    return t.replace(/\s+/g, '');
+  }
+
+  function decode(token) {
+    const parts = token.split('.');
+    if (parts.length === 5) throw new Error('This looks like an encrypted token (JWE). It can\'t be decoded without the decryption key.');
+    if (parts.length !== 3) throw new Error('This doesn\'t look like a JWT. Expected 3 dot-separated parts, found ' + parts.length + '.');
+    let header, payload;
+    try { header = JSON.parse(b64urlDecode(parts[0])); } catch { throw new Error('The header isn\'t valid base64url-encoded JSON.'); }
+    try { payload = JSON.parse(b64urlDecode(parts[1])); } catch { throw new Error('The payload isn\'t valid base64url-encoded JSON.'); }
+    return { header, payload, parts };
+  }
+
+  function relTime(sec) {
+    const diff = sec - Date.now() / 1000, abs = Math.abs(diff);
+    const units = [['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]];
+    let str = 'just now';
+    for (const [u, s] of units) {
+      if (abs >= s) { const n = Math.floor(abs / s); str = n + ' ' + u + (n === 1 ? '' : 's'); break; }
+    }
+    return diff >= 0 ? 'in ' + str : str + ' ago';
+  }
+
+  function timeComment(key, val) {
+    if (typeof val !== 'number' || !TIME_CLAIMS.includes(key)) return '';
+    const d = new Date(val * 1000);
+    if (isNaN(d)) return '';
+    let cls = '', extra = '';
+    const now = Date.now() / 1000;
+    if (key === 'exp') { cls = val < now ? 'bad' : 'good'; extra = val < now ? ' (EXPIRED)' : ''; }
+    if (key === 'nbf' && val > now) { cls = 'bad'; extra = ' (NOT YET VALID)'; }
+    return '  <span class="j-c ' + cls + '">// ' + esc(d.toLocaleString()) + ', ' + relTime(val) + extra + '</span>';
+  }
+
+  // Pretty-print JSON with syntax highlighting and readable timestamps
+  function render(val, indent, key) {
+    const pad = '  '.repeat(indent), padIn = '  '.repeat(indent + 1);
+    if (val === null) return '<span class="j-null">null</span>';
+    if (Array.isArray(val)) {
+      if (!val.length) return '[]';
+      return '[\n' + val.map(v => padIn + render(v, indent + 1)).join(',\n') + '\n' + pad + ']';
+    }
+    if (typeof val === 'object') {
+      const keys = Object.keys(val);
+      if (!keys.length) return '{}';
+      return '{\n' + keys.map((k, i) => {
+        const comma = i < keys.length - 1 ? ',' : '';
+        return padIn + '<span class="j-k">"' + esc(k) + '"</span>: ' + render(val[k], indent + 1, k) + comma + (indent === 0 ? timeComment(k, val[k]) : '');
+      }).join('\n') + '\n' + pad + '}';
+    }
+    if (typeof val === 'string') return '<span class="j-s">"' + esc(val) + '"</span>';
+    if (typeof val === 'number') return '<span class="j-n">' + val + '</span>';
+    if (typeof val === 'boolean') return '<span class="j-b">' + val + '</span>';
+    return esc(String(val));
+  }
+
+  function colorInput(text) {
+    const parts = text.split('.');
+    if (parts.length < 2) { colored.textContent = text + '\n'; return; }
+    const cls = ['c-h', 'c-p', 'c-s'];
+    colored.innerHTML = parts.map((p, i) => '<span class="' + (cls[i] || 'c-s') + '">' + esc(p) + '</span>')
+      .join('<span class="c-d">.</span>') + '\n';
+  }
+
+  function valueText(key, v) {
+    let s = typeof v === 'string' ? v : JSON.stringify(v);
+    if (typeof v === 'number' && TIME_CLAIMS.includes(key)) s += '  (' + new Date(v * 1000).toLocaleString() + ')';
+    return s;
+  }
+
+  function claimsTable(obj, title) {
+    const rows = Object.keys(obj).map(k =>
+      '<tr><td class="claim">' + esc(k) + '</td><td class="val">' + esc(valueText(k, obj[k])) +
+      '</td><td class="desc">' + esc(CLAIM_DOCS[k] || '') + '</td></tr>').join('');
+    return '<p class="sec">' + title + '</p><table><thead><tr><th>Claim</th><th>Value</th><th>Description</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function update() {
+    const raw = input.value;
+    colorInput(raw);
+    colored.scrollTop = input.scrollTop;
+    lastDecoded = null;
+    if (!raw.trim()) {
+      decodedPane.innerHTML = claimsPane.innerHTML = '<p class="empty">Paste a token above.</p>';
+      return;
+    }
+    try {
+      const { header, payload, parts } = decode(cleanToken(raw));
+      lastDecoded = { header, payload };
+      const banner = '<div class="banner">The signature has <b>not</b> been verified. This page only decodes the token.</div>';
+      decodedPane.innerHTML = banner +
+        '<p class="sec h">Header</p><pre class="json">' + render(header, 0) + '</pre><div class="gap"></div>' +
+        '<p class="sec p">Payload</p><pre class="json">' + render(payload, 0) + '</pre><div class="gap"></div>' +
+        '<p class="sec s">Signature</p><pre class="json">' + (parts[2] ? esc(parts[2]) : '<span class="j-c">(none, unsigned token)</span>') + '</pre>';
+      claimsPane.innerHTML = banner + claimsTable(payload, 'Payload') + '<div class="gap"></div>' + claimsTable(header, 'Header');
+    } catch (e) {
+      decodedPane.innerHTML = claimsPane.innerHTML = '<p class="error">' + esc(e.message) + '</p>';
+    }
+  }
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === btn.dataset.tab));
+  }));
+
+  input.addEventListener('input', update);
+  input.addEventListener('scroll', () => { colored.scrollTop = input.scrollTop; });
+  new ResizeObserver(() => { colored.style.height = input.offsetHeight + 'px'; }).observe(input);
+
+  $('clear').addEventListener('click', () => { input.value = ''; update(); input.focus(); });
+  $('copy').addEventListener('click', async e => {
+    if (!lastDecoded) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(lastDecoded, null, 2));
+      e.target.textContent = 'Copied!';
+      setTimeout(() => { e.target.textContent = 'Copy decoded JSON'; }, 1200);
+    } catch { /* clipboard unavailable */ }
+  });
+
+  // Redirect-URI support: pick up a token from the URL fragment or query, then scrub the URL
+  const params = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
+  const fromUrl = params.get('id_token') || params.get('access_token') || params.get('token');
+  const urlError = params.get('error');
+  if (fromUrl) {
+    input.value = fromUrl;
+    history.replaceState(null, '', location.pathname);
+  } else if (urlError) {
+    decodedPane.innerHTML = '<p class="error">' + esc(urlError) + ': ' + esc(params.get('error_description') || '') + '</p>';
+    history.replaceState(null, '', location.pathname);
+  }
+  if (input.value) update();
+})();
+</script>
+</body>
+</html>
