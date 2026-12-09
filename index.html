@@ -78,7 +78,7 @@
   <div class="bar">
     <button id="clear">Clear</button>
     <button id="copy">Copy decoded JSON</button>
-    <span class="note">Tip: use this page as a redirect URI. It reads <code>#id_token=</code>, <code>#access_token=</code>, or <code>?id_token=</code>.</span>
+    <span class="note">Tip: use this page as a redirect URI. It reads <code>#id_token=</code> or <code>#access_token=</code>.</span>
   </div>
 
   <div class="tabs">
@@ -288,8 +288,9 @@
     } catch { /* clipboard unavailable */ }
   });
 
-  // Redirect-URI support: pick up a token from the URL fragment or query, then scrub the URL
-  const params = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
+  // Redirect-URI support: pick up a token from the URL fragment only, then scrub the URL.
+  // The query string (?id_token=) is deliberately ignored: it is sent to the server and can be logged.
+  const params = new URLSearchParams(location.hash.slice(1));
   const fromUrl = params.get('id_token') || params.get('access_token') || params.get('token');
   const urlError = params.get('error');
   if (fromUrl) {
