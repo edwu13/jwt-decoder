@@ -63,6 +63,29 @@
   td.claim { font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
   td.val { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
   td.desc { color: var(--muted); }
+
+  /* Site footer, styled after gritiam.com (always dark, like the Grit site) */
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  main { flex: 1; width: 100%; }
+  .site-footer {
+    --g-bg: #252525; --g-fg: #f3f3f3; --g-muted: #8f8d8a; --g-line: #5d5c5a; --g-accent: #c58940;
+    background: var(--g-bg); color: var(--g-fg); border-top: 1px solid var(--g-line);
+    font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .site-footer .wrap {
+    max-width: 1000px; margin: 0 auto; padding: 28px 20px;
+    display: flex; flex-wrap: wrap; gap: 28px 48px; justify-content: space-between; align-items: flex-start;
+  }
+  .site-footer .brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+  .site-footer .brand img { width: 30px; height: auto; display: block; }
+  .site-footer .brand-name { font: 700 26px/1 "Roboto Slab", Georgia, "Times New Roman", serif; letter-spacing: .5px; }
+  .site-footer .tagline { color: var(--g-muted); font-size: 14px; margin: 8px 0 0; }
+  .site-footer .copy { color: var(--g-muted); font-size: 12px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--g-line); }
+  .site-footer h4 { color: var(--g-accent); font-size: 15px; margin: 0 0 10px; }
+  .site-footer ul { list-style: none; margin: 0; padding: 0; }
+  .site-footer li { margin: 0 0 6px; }
+  .site-footer a.link { color: var(--g-fg); text-decoration: none; font-size: 14px; }
+  .site-footer a.link:hover { color: var(--g-accent); text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -89,9 +112,31 @@
   <div id="claims" class="pane"><p class="empty">Paste a token above.</p></div>
 </main>
 
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <a class="brand" href="https://www.gritiam.com/" target="_blank" rel="noopener noreferrer">
+        <img src="https://www.gritiam.com/images/icons/Gritlogo-greenBase-tiny.png" alt="Grit logo" referrerpolicy="no-referrer">
+        <span class="brand-name">GRIT</span>
+      </a>
+      <p class="tagline">Identity Access Management Solutions</p>
+      <p class="copy">&copy; <span id="year">2026</span> Grit Software. All rights reserved.</p>
+    </div>
+    <div>
+      <h4>Contact Us</h4>
+      <ul>
+        <li><a class="link" href="mailto:info@gritsoftwaresystems.com">Email Us</a></li>
+        <li><a class="link" href="https://calendly.com/gritiam/demo-of-visual-authentication-journey-builder-clone-1" target="_blank" rel="noopener noreferrer">Schedule a Call</a></li>
+        <li><a class="link" href="https://www.gritiam.com/" target="_blank" rel="noopener noreferrer">gritiam.com</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  $('year').textContent = new Date().getFullYear();
   const input = $('input'), colored = $('colored'), decodedPane = $('decoded'), claimsPane = $('claims');
   let lastDecoded = null;
 
